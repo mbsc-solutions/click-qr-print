@@ -136,3 +136,23 @@ calculateBtn.addEventListener("click", function () {
     " | Copies: " + quantity +
     " | Rate per sheet: ₹" + rate;
 });
+// QR CODE IDENTIFICATION
+
+const urlParams = new URLSearchParams(window.location.search);
+
+const qrCode = urlParams.get("qr") || "QR1";
+
+window.qrCode = qrCode;
+
+const printerInfo = document.getElementById("printerInfo");
+
+if (qrCode === "QR1") {
+  printerInfo.textContent =
+    "Printer: HP Smart Tank 580 | Colour + B&W";
+} else if (qrCode === "QR2") {
+  printerInfo.textContent =
+    "Printer: B&W Only";
+} else {
+  printerInfo.textContent =
+    "Invalid QR Code";
+}
