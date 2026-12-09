@@ -1,23 +1,19 @@
 
 // CLICK SOLUTIONS QR PRINT PORTAL
-// STEP 8D - CUSTOMER PRICE CALCULATOR
+// STEP 8F - PDF PAGE COUNTING
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
 const prices = {
-  bw: {
-    single: 3,
-    both: 5
-  },
-  color: {
-    single: 10,
-    both: 20
-  }
+  bw: { single: 3, both: 5 },
+  color: { single: 10, both: 20 }
 };
 
 const documentInput = document.getElementById("document");
 const printType = document.getElementById("printType");
 const sides = document.getElementById("sides");
 const copies = document.getElementById("copies");
-const paperSize = document.getElementById("paperSize");
 const calculateBtn = document.getElementById("calculateBtn");
 
 const fileInfo = document.getElementById("fileInfo");
@@ -26,16 +22,22 @@ const priceDetails = document.getElementById("priceDetails");
 
 let uploadedFile = null;
 let pageCount = 0;
+let fileReady = false;
 
-// FILE SELECTION
-documentInput.addEventListener("change", function () {
-
+// FILE SELECTION AND PAGE COUNT
+documentInput.addEventListener("change", async function () {
   const file = this.files[0];
 
   uploadedFile = null;
   pageCount = 0;
+  fileReady = false;
 
-  if (!file) return;
+  totalPrice.textContent = "₹0.00";
+
+  if (!file) {
+    fileInfo.textContent = "No file selected";
+    return;
+  }
 
   const allowedTypes = [
     "application/pdf",
@@ -57,68 +59,80 @@ documentInput.addEventListener("change", function () {
     return;
   }
 
-  uploadedFile = file;
+  fileInfo.textContent = "Checking document...";
 
-  if (file.type === "application/pdf") {
-    fileInfo.textContent =
-      "PDF selected: " + file.name +
-      ". Page count will be checked in the next integration step.";
-  } else {
-    pageCount = 1;
+  try {
+    let pages = 1;
+
+    if (file.type === "application/pdf") {
+      const buffer = await file.arrayBuffer();
+
+      const pdf = await pdfjsLib.getDocument({
+        data: new Uint8Array(buffer)
+      }).promise;
+
+      pages = pdf.numPages;
+
+      if (pages < 1 || pages > 500) {
+        throw new Error("PDF must contain 1 to 500 pages.");
+      }
+    }
+
+    uploadedFile = file;
+    pageCount = pages;
+    fileReady = true;
 
     fileInfo.textContent =
-      "Image selected: " + file.name +
-      " (1 page)";
+      "File: " + file.name +
+      " | Total Pages: " + pageCount;
+
+  } catch (error) {
+    console.error(error);
+
+    alert("Unable to read this document. Please check the file.");
+
+    this.value = "";
+    uploadedFile = null;
+    pageCount = 0;
+    fileReady = false;
+    fileInfo.textContent = "Document could not be read.";
   }
-
 });
 
 // PRICE CALCULATION
 calculateBtn.addEventListener("click", function () {
 
-  if (!uploadedFile) {
-    alert("Please upload a document first.");
+  if (!fileReady || !uploadedFile) {
+    alert("Please upload a valid document first.");
     return;
   }
 
-  const selectedType = printType.value;
-  const selectedSides = sides.value;
-  const numberOfCopies = Number(copies.value);
+  const type = printType.value;
+  const side = sides.value;
+  const quantity = Number(copies.value);
 
   if (
-    !Number.isInteger(numberOfCopies) ||
-    numberOfCopies < 1 ||
-    numberOfCopies > 100
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 100
   ) {
-    alert("Please enter copies between 1 and 100.");
+    alert("Enter copies between 1 and 100.");
     return;
   }
 
-  if (selectedType === "color" && window.qrCode === "QR2") {
-    alert("QR2 supports B&W printing only.");
-    return;
-  }
+  const rate = prices[type][side];
 
-  if (pageCount === 0) {
-    alert("PDF page counting is not connected yet.");
-    return;
-  }
-
-  const rate = prices[selectedType][selectedSides];
-
-  const sheetCount = selectedSides === "both"
+  const sheets = side === "both"
     ? Math.ceil(pageCount / 2)
     : pageCount;
 
-  const amount = rate * sheetCount * numberOfCopies;
+  const total = rate * sheets * quantity;
 
-  totalPrice.textContent = "₹" + amount.toFixed(2);
+  totalPrice.textContent = "₹" + total.toFixed(2);
 
   priceDetails.textContent =
     "Pages: " + pageCount +
-    " | Sheets: " + sheetCount +
-    " | Copies: " + numberOfCopies +
-    " | Rate: ₹" + rate +
-    " per sheet";
-
+    " | Sheets per copy: " + sheets +
+    " | Copies: " + quantity +
+    " | Rate per sheet: ₹" + rate;
 });
