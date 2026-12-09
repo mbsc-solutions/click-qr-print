@@ -8,7 +8,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 // SUPABASE CONNECTION
 const SUPABASE_URL = "https://bvgixceoyngymosmksvq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY =
-  "sb_publishable_blPv8p62ktaiW0XERVWQRg_dPLJ3XE";
+  "sb_publishable_blPv8p62ktaiW0XERVWQRg_dPLXJ3XE";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
