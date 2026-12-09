@@ -1,53 +1,122 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+
   <title>CLICK SOLUTIONS | Admin Dashboard</title>
+
   <link rel="stylesheet" href="admin.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
+
 <body>
 
   <div class="admin-container">
 
-    <header>
-      <h1>CLICK SOLUTIONS</h1>
-      <p>QR PRINT PORTAL – ADMIN</p>
+    <!-- HEADER -->
+    <header class="top-header">
+      <div class="brand">
+        <div class="brand-mark">CS</div>
+        <div>
+          <h1>CLICK <span>SOLUTIONS</span></h1>
+          <p>QR PRINT PORTAL <span class="admin-label">ADMIN</span></p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="live-status">
+          <span></span> System Active
+        </div>
+      </div>
     </header>
 
-    <section id="loginSection">
-      <h2>Admin Login</h2>
+    <!-- LOGIN -->
+    <section id="loginSection" class="login-section">
+
+      <div class="login-icon">CS</div>
+
+      <p class="eyebrow">SECURE ACCESS</p>
+      <h2>Welcome Back</h2>
+      <p class="section-subtitle">Sign in to manage your print orders.</p>
 
       <form id="loginForm">
-        <input type="email" id="email"
-          placeholder="Admin Email" required>
 
-        <input type="password" id="password"
-          placeholder="Password" required>
+        <label for="email">Admin Email</label>
+        <input
+          type="email"
+          id="email"
+          placeholder="Enter admin email"
+          autocomplete="username"
+          required
+        >
 
-        <button type="submit">LOGIN</button>
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          placeholder="Enter password"
+          autocomplete="current-password"
+          required
+        >
+
+        <button type="submit" class="primary-btn">Sign In</button>
+
       </form>
 
       <p id="loginMessage"></p>
+
     </section>
 
+    <!-- DASHBOARD -->
     <section id="dashboardSection" hidden>
-      <h2>Admin Dashboard</h2>
 
-      <button id="logoutBtn">Logout</button>
+      <div class="dashboard-heading">
+        <div>
+          <p class="eyebrow">OVERVIEW</p>
+          <h2>Admin Dashboard</h2>
+          <p class="section-subtitle">
+            Monitor orders, payments and printing activity.
+          </p>
+        </div>
 
-      <div id="stats"></div>
-
-      <h3>Customer Orders</h3>
-
-      <div id="ordersList">
-        Loading Orders...
+        <button id="logoutBtn" class="logout-btn">
+          Logout
+        </button>
       </div>
+
+      <!-- STATISTICS -->
+      <div id="stats" class="stats-grid"></div>
+
+      <!-- ORDERS -->
+      <section class="orders-section">
+
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">ORDER MANAGEMENT</p>
+            <h2>Customer Orders</h2>
+          </div>
+          <div class="orders-label">LIVE ORDERS</div>
+        </div>
+
+        <div id="ordersList" class="orders-list">
+          Loading orders...
+        </div>
+
+      </section>
+
+      <footer class="dashboard-footer">
+        <p>CLICK SOLUTIONS <span>•</span> QR PRINT PORTAL</p>
+        <p>Admin Control Panel</p>
+      </footer>
+
     </section>
 
   </div>
 
   <script src="admin.js"></script>
+
 </body>
 </html>
