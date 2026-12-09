@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CLICK SOLUTIONS | QR Print Portal</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<header class="header">
+  <h1>CLICK SOLUTIONS</h1>
+  <p>Scan • Upload • Pay • Print</p>
+</header>
+
+<main class="container">
+
+  <section class="card">
+    <h2>1. Upload Your Document</h2>
+
+    <label for="document">Select PDF / JPG / PNG File</label>
+    <input
+      type="file"
+      id="document"
+      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+      required
+    >
+
+    <p class="note">Maximum file size: 20 MB</p>
+    <p id="fileInfo" class="note">No file selected</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Select Print Options</h2>
+
+    <label for="printType">Print Type</label>
+    <select id="printType">
+      <option value="bw">Black & White</option>
+      <option value="color">Colour</option>
+    </select>
+
+    <label for="paperSize">Paper Size</label>
+    <select id="paperSize">
+      <option value="A4">A4</option>
+      <option value="A3">A3</option>
+      <option value="A5">A5</option>
+      <option value="Letter">Letter</option>
+    </select>
+
+    <label for="sides">Print Side</label>
+    <select id="sides">
+      <option value="single">Single Side</option>
+      <option value="both">Both Sides</option>
+    </select>
+
+    <label for="copies">Number of Copies</label>
+    <input type="number" id="copies" min="1" max="100" value="1">
+
+    <button type="button" id="calculateBtn">
+      Calculate Price
+    </button>
+  </section>
+
+  <section class="card">
+    <h2>3. Order Price</h2>
+
+    <div class="price-box">
+      <h3>Estimated Total Amount</h3>
+      <div class="price" id="totalPrice">₹0.00</div>
+      <p class="note" id="priceDetails">
+        Upload a document and calculate your price.
+      </p>
+    </div>
+
+    <p class="note">
+      Final price will be confirmed after document verification.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>4. Payment & Order</h2>
+    <p class="note">
+      Payment will be enabled after secure payment gateway setup.
+    </p>
+    <button type="button" disabled>
+      Payment Coming Soon
+    </button>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <strong>CLICK SOLUTIONS</strong>
+  <p>One QR One Click Multiple Solutions</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
