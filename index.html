@@ -80,15 +80,27 @@
     </p>
   </section>
 
-  <section class="card">
-    <h2>4. Payment & Order</h2>
-    <p class="note">
-      Payment will be enabled after secure payment gateway setup.
-    </p>
-    <button type="button" disabled>
-      Payment Coming Soon
-    </button>
-  </section>
+  
+<section class="card">
+  <h2>4. Payment & Order</h2>
+
+  <label for="paymentMethod">Select Payment Method</label>
+
+  <select id="paymentMethod" required>
+    <option value="">Select Payment Method</option>
+    <option value="cash">Cash – Pay at Shop</option>
+    <option value="upi">UPI – Pay by Scanning Shop QR</option>
+  </select>
+
+  <p class="note" id="paymentInfo">
+    Select your payment method.
+  </p>
+
+  <button type="button" id="submitOrderBtn">
+    Submit Order
+  </button>
+</section>
+
 
 </main>
 
