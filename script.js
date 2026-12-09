@@ -1,6 +1,6 @@
 
 // CLICK SOLUTIONS QR PRINT PORTAL
-// STEP 8F - PDF PAGE COUNTING
+// AUTOMATIC PRICE CALCULATION + PDF PAGE COUNT + QR IDENTIFICATION
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -10,19 +10,84 @@ const prices = {
   color: { single: 10, both: 20 }
 };
 
+// HTML ELEMENTS
 const documentInput = document.getElementById("document");
 const printType = document.getElementById("printType");
+const paperSize = document.getElementById("paperSize");
 const sides = document.getElementById("sides");
 const copies = document.getElementById("copies");
-const calculateBtn = document.getElementById("calculateBtn");
 
 const fileInfo = document.getElementById("fileInfo");
 const totalPrice = document.getElementById("totalPrice");
 const priceDetails = document.getElementById("priceDetails");
+const printerInfo = document.getElementById("printerInfo");
 
 let uploadedFile = null;
 let pageCount = 0;
 let fileReady = false;
+
+// QR CODE IDENTIFICATION
+const urlParams = new URLSearchParams(window.location.search);
+const qrCode = urlParams.get("qr") || "QR1";
+
+window.qrCode = qrCode;
+
+if (qrCode === "QR1") {
+  printerInfo.textContent =
+    "Printer: HP Smart Tank 580 | Colour + B&W";
+} else if (qrCode === "QR2") {
+  printerInfo.textContent = "Printer: B&W Only";
+  printType.value = "bw";
+  printType.disabled = true;
+} else {
+  printerInfo.textContent = "Invalid QR Code";
+  documentInput.disabled = true;
+  printType.disabled = true;
+  paperSize.disabled = true;
+  sides.disabled = true;
+  copies.disabled = true;
+}
+
+// AUTOMATIC PRICE CALCULATION
+function calculatePrice() {
+  if (!fileReady || !uploadedFile || !prices[printType.value]) {
+    totalPrice.textContent = "₹0.00";
+    priceDetails.textContent =
+      "Upload your document and select print options.";
+    return;
+  }
+
+  const type = printType.value;
+  const side = sides.value;
+  const quantity = Number(copies.value);
+
+  if (
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 100
+  ) {
+    totalPrice.textContent = "₹0.00";
+    priceDetails.textContent =
+      "Please enter copies between 1 and 100.";
+    return;
+  }
+
+  const rate = prices[type][side];
+
+  const sheets = side === "both"
+    ? Math.ceil(pageCount / 2)
+    : pageCount;
+
+  const total = rate * sheets * quantity;
+
+  totalPrice.textContent = "₹" + total.toFixed(2);
+
+  priceDetails.textContent =
+    pageCount + " pages × " +
+    quantity + " copy/copies | " +
+    sheets + " sheets per copy | " +
+    "₹" + rate + " per sheet";
+}
 
 // FILE SELECTION AND PAGE COUNT
 documentInput.addEventListener("change", async function () {
@@ -36,6 +101,7 @@ documentInput.addEventListener("change", async function () {
 
   if (!file) {
     fileInfo.textContent = "No file selected";
+    calculatePrice();
     return;
   }
 
@@ -49,6 +115,7 @@ documentInput.addEventListener("change", async function () {
     alert("Please upload PDF, JPG or PNG only.");
     this.value = "";
     fileInfo.textContent = "No file selected";
+    calculatePrice();
     return;
   }
 
@@ -56,6 +123,7 @@ documentInput.addEventListener("change", async function () {
     alert("Maximum file size is 20 MB.");
     this.value = "";
     fileInfo.textContent = "No file selected";
+    calculatePrice();
     return;
   }
 
@@ -86,6 +154,8 @@ documentInput.addEventListener("change", async function () {
       "File: " + file.name +
       " | Total Pages: " + pageCount;
 
+    calculatePrice();
+
   } catch (error) {
     console.error(error);
 
@@ -95,79 +165,14 @@ documentInput.addEventListener("change", async function () {
     uploadedFile = null;
     pageCount = 0;
     fileReady = false;
+
     fileInfo.textContent = "Document could not be read.";
+    calculatePrice();
   }
 });
 
-// PRICE CALCULATION
-calculateBtn.addEventListener("click", function () {
-
-  if (!fileReady || !uploadedFile) {
-    alert("Please upload a valid document first.");
-    return;
-  }
-
-  const type = printType.value;
-  const side = sides.value;
-  const quantity = Number(copies.value);
-
-  if (
-    !Number.isInteger(quantity) ||
-    quantity < 1 ||
-    quantity > 100
-  ) {
-    alert("Enter copies between 1 and 100.");
-    return;
-  }
-
-  const rate = prices[type][side];
-
-  const sheets = side === "both"
-    ? Math.ceil(pageCount / 2)
-    : pageCount;
-
-  const total = rate * sheets * quantity;
-
-  totalPrice.textContent = "₹" + total.toFixed(2);
-
-  priceDetails.textContent =
-    "Pages: " + pageCount +
-    " | Sheets per copy: " + sheets +
-    " | Copies: " + quantity +
-    " | Rate per sheet: ₹" + rate;
-});
-// QR CODE IDENTIFICATION
-
-const urlParams = new URLSearchParams(window.location.search);
-
-const qrCode = urlParams.get("qr") || "QR1";
-
-window.qrCode = qrCode;
-
-const printerInfo = document.getElementById("printerInfo");
-
-if (qrCode === "QR1") {
-  printerInfo.textContent =
-    "Printer: HP Smart Tank 580 | Colour + B&W";
-} else if (qrCode === "QR2") {
-  printerInfo.textContent =
-    "Printer: B&W Only";
-} else {
-  printerInfo.textContent =
-    "Invalid QR Code";
-}
-// QR CODE IDENTIFICATION
-const urlParams = new URLSearchParams(window.location.search);
-const qrCode = urlParams.get("qr") || "QR1";
-
-window.qrCode = qrCode;
-
-const printerInfo = document.getElementById("printerInfo");
-
-if (qrCode === "QR1") {
-  printerInfo.textContent = "Printer: HP Smart Tank 580 | Colour + B&W";
-} else if (qrCode === "QR2") {
-  printerInfo.textContent = "Printer: B&W Only";
-} else {
-  printerInfo.textContent = "Invalid QR Code";
-}
+// UPDATE PRICE WHEN CUSTOMER CHANGES OPTIONS
+printType.addEventListener("change", calculatePrice);
+paperSize.addEventListener("change", calculatePrice);
+sides.addEventListener("change", calculatePrice);
+copies.addEventListener("input", calculatePrice);
