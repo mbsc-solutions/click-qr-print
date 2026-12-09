@@ -176,3 +176,25 @@ printType.addEventListener("change", calculatePrice);
 paperSize.addEventListener("change", calculatePrice);
 sides.addEventListener("change", calculatePrice);
 copies.addEventListener("input", calculatePrice);
+
+// PAYMENT METHOD INFORMATION
+
+const paymentMethod = document.getElementById("paymentMethod");
+const paymentInfo = document.getElementById("paymentInfo");
+
+paymentMethod.addEventListener("change", function () {
+
+  if (this.value === "cash") {
+    paymentInfo.textContent =
+      "Please pay the order amount in cash at CLICK SOLUTIONS shop. Payment will be confirmed by Admin.";
+  } 
+  else if (this.value === "upi") {
+    paymentInfo.textContent =
+      "Please scan the UPI QR displayed at CLICK SOLUTIONS shop and pay the exact order amount. Admin will verify your payment.";
+  } 
+  else {
+    paymentInfo.textContent =
+      "Select your payment method.";
+  }
+
+});
