@@ -3,7 +3,7 @@ const SUPABASE_URL =
   "https://bvgixceoyngymosmksvq.supabase.co";
 
 const SUPABASE_PUBLISHABLE_KEY =
-  "sb_publishable_blPv8p62ktaiW0XERVWQRg_dPLXJ3XE";
+  "sb_publishable_blPv8p62ktaiW0XERVWQRg_dPLJ3XE";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -17,7 +17,7 @@ const loginMessage = document.getElementById("loginMessage");
 const ordersList = document.getElementById("ordersList");
 const stats = document.getElementById("stats");
 
-// FORGOT PASSWORD BUTTON
+// FORGOT PASSWORD
 const forgotButton = document.createElement("button");
 forgotButton.type = "button";
 forgotButton.textContent = "Forgot Password?";
@@ -49,20 +49,20 @@ forgotButton.addEventListener("click", async () => {
   forgotButton.disabled = true;
   loginMessage.textContent = "Sending password reset email...";
 
-  const { error } = await db.auth.resetPasswordForEmail(email, {
-    redirectTo:
-      "https://mbsc-solutions.github.io/click-qr-print/reset-password.html"
-  });
+  try {
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo:
+        "https://mbsc-solutions.github.io/click-qr-print/reset-password.html"
+    });
 
-  forgotButton.disabled = false;
-
-  if (error) {
+    loginMessage.textContent = error
+      ? error.message
+      : "Reset email sent. Check your inbox.";
+  } catch (error) {
     loginMessage.textContent = error.message;
-    return;
   }
 
-  loginMessage.textContent =
-    "Reset email sent. Check your inbox.";
+  forgotButton.disabled = false;
 });
 
 // ADMIN LOGIN
@@ -92,9 +92,7 @@ async function verifyAdmin() {
   const { data: userData, error: userError } =
     await db.auth.getUser();
 
-  if (userError || !userData.user) {
-    return false;
-  }
+  if (userError || !userData.user) return false;
 
   const { data, error } = await db
     .from("admin_users")
@@ -191,24 +189,176 @@ async function loadOrders() {
     return;
   }
 
-  ordersList.innerHTML = orders.map(order => `
-    <div class="stat-card" style="margin-bottom:15px">
-      <h3>Order #${escapeHTML(order.order_number)}</h3>
-      <p>Print Type: ${escapeHTML(order.print_type)}</p>
-      <p>Paper Size: ${escapeHTML(order.paper_size)}</p>
-      <p>Sides: ${escapeHTML(order.sides)}</p>
-      <p>Copies: ${escapeHTML(order.copies)}</p>
-      <p>Total Pages: ${escapeHTML(order.total_pages)}</p>
-      <p>Amount: ₹${escapeHTML(order.total_amount)}</p>
-      <p>Payment Method: ${escapeHTML(order.payment_method)}</p>
-      <p>Payment Status: ${escapeHTML(order.payment_status)}</p>
-      <p>Order Status: ${escapeHTML(order.order_status)}</p>
-      <p>Date: ${escapeHTML(
-        new Date(order.created_at).toLocaleString("en-IN")
-      )}</p>
-    </div>
-  `).join("");
+  const orderCards = await Promise.all(
+    orders.map(async order => {
+      let fileLink = "File not available";
+
+      if (order.file_path) {
+        const { data: fileData, error: fileError } =
+          await db.storage
+            .from("print-files")
+            .createSignedUrl(order.file_path, 600);
+
+        if (!fileError && fileData?.signedUrl) {
+          fileLink = `
+            <a href="${escapeHTML(fileData.signedUrl)}"
+               target="_blank"
+               rel="noopener noreferrer">
+               View / Download File
+            </a>
+          `;
+        } else {
+          fileLink = "File access unavailable";
+        }
+      }
+
+      let actionButtons = "";
+
+      if (order.payment_status === "pending") {
+        actionButtons += `
+          <button class="approve-btn"
+                  data-action="approve"
+                  data-id="${escapeHTML(order.id)}">
+            Verify Payment & Approve
+          </button>
+        `;
+      }
+
+      if (
+        order.payment_status === "paid" &&
+        order.order_status === "approved"
+      ) {
+        actionButtons += `
+          <button class="complete-btn"
+                  data-action="complete"
+                  data-id="${escapeHTML(order.id)}">
+            Mark as Completed
+          </button>
+        `;
+      }
+
+      return `
+        <div class="stat-card" style="margin-bottom:15px">
+          <h3>Order #${escapeHTML(order.order_number)}</h3>
+
+          <p>Print Type: ${escapeHTML(order.print_type)}</p>
+          <p>Paper Size: ${escapeHTML(order.paper_size)}</p>
+          <p>Sides: ${escapeHTML(order.sides)}</p>
+          <p>Copies: ${escapeHTML(order.copies)}</p>
+          <p>Total Pages: ${escapeHTML(order.total_pages)}</p>
+          <p>Amount: ₹${escapeHTML(order.total_amount)}</p>
+          <p>Payment Method: ${escapeHTML(order.payment_method)}</p>
+          <p>Payment Status: ${escapeHTML(order.payment_status)}</p>
+          <p>Order Status: ${escapeHTML(order.order_status)}</p>
+          <p>Date: ${escapeHTML(
+            new Date(order.created_at).toLocaleString("en-IN")
+          )}</p>
+
+          <p>${fileLink}</p>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px">
+            ${actionButtons}
+          </div>
+        </div>
+      `;
+    })
+  );
+
+  ordersList.innerHTML = orderCards.join("");
 }
+
+// ORDER ACTIONS
+ordersList.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-action]");
+
+  if (!button) return;
+
+  const orderId = button.dataset.id;
+  const action = button.dataset.action;
+
+  if (action === "approve") {
+    const confirmed = confirm(
+      "Have you received and verified this payment?"
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = "Approving...";
+
+    const { error } = await db
+      .from("print_orders")
+      .update({
+        payment_status: "paid",
+        order_status: "approved"
+      })
+      .eq("id", orderId);
+
+    if (error) {
+      alert("Approval failed: " + error.message);
+      await loadOrders();
+      return;
+    }
+
+    alert("Payment approved successfully!");
+    await loadOrders();
+  }
+
+  if (action === "complete") {
+    const confirmed = confirm(
+      "Confirm that printing is completed? The uploaded file will be deleted."
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = "Completing...";
+
+    // Get file path before updating the order
+    const { data: order, error: fetchError } = await db
+      .from("print_orders")
+      .select("file_path")
+      .eq("id", orderId)
+      .single();
+
+    if (fetchError) {
+      alert("Unable to find order: " + fetchError.message);
+      await loadOrders();
+      return;
+    }
+
+    // Mark order completed
+    const { error: updateError } = await db
+      .from("print_orders")
+      .update({ order_status: "completed" })
+      .eq("id", orderId);
+
+    if (updateError) {
+      alert("Completion failed: " + updateError.message);
+      await loadOrders();
+      return;
+    }
+
+    // Delete uploaded file from private Storage
+    if (order.file_path) {
+      const { error: deleteError } = await db.storage
+        .from("print-files")
+        .remove([order.file_path]);
+
+      if (deleteError) {
+        alert(
+          "Order marked completed, but file deletion failed: " +
+          deleteError.message
+        );
+        await loadOrders();
+        return;
+      }
+    }
+
+    alert("Order completed. Uploaded file deleted successfully!");
+    await loadOrders();
+  }
+});
 
 // LOGOUT
 document.getElementById("logoutBtn").addEventListener("click", async () => {
