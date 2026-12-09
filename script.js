@@ -1,10 +1,21 @@
 
 // CLICK SOLUTIONS QR PRINT PORTAL
-// AUTOMATIC PRICE CALCULATION + PDF PAGE COUNT + QR IDENTIFICATION
+// PRICE CALCULATION + PDF PAGE COUNT + QR + SUPABASE ORDER SUBMISSION
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
+// SUPABASE CONNECTION
+const SUPABASE_URL = "https://bvgixceoyngymosmksvq.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_blPv8p62ktaiW0XERVWQRg_dPLJX3XE";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
+
+// PRICES FOR CUSTOMER DISPLAY
 const prices = {
   bw: { single: 3, both: 5 },
   color: { single: 10, both: 20 }
@@ -22,9 +33,14 @@ const totalPrice = document.getElementById("totalPrice");
 const priceDetails = document.getElementById("priceDetails");
 const printerInfo = document.getElementById("printerInfo");
 
+const paymentMethod = document.getElementById("paymentMethod");
+const paymentInfo = document.getElementById("paymentInfo");
+const submitOrderBtn = document.getElementById("submitOrderBtn");
+
 let uploadedFile = null;
 let pageCount = 0;
 let fileReady = false;
+let orderSubmitted = false;
 
 // QR CODE IDENTIFICATION
 const urlParams = new URLSearchParams(window.location.search);
@@ -46,6 +62,8 @@ if (qrCode === "QR1") {
   paperSize.disabled = true;
   sides.disabled = true;
   copies.disabled = true;
+  paymentMethod.disabled = true;
+  submitOrderBtn.disabled = true;
 }
 
 // AUTOMATIC PRICE CALCULATION
@@ -64,11 +82,12 @@ function calculatePrice() {
   if (
     !Number.isInteger(quantity) ||
     quantity < 1 ||
-    quantity > 100
+    quantity > 100 ||
+    !prices[type][side]
   ) {
     totalPrice.textContent = "₹0.00";
     priceDetails.textContent =
-      "Please enter copies between 1 and 100.";
+      "Please check your print options and copies (1–100).";
     return;
   }
 
@@ -171,30 +190,136 @@ documentInput.addEventListener("change", async function () {
   }
 });
 
-// UPDATE PRICE WHEN CUSTOMER CHANGES OPTIONS
+// UPDATE PRICE WHEN OPTIONS CHANGE
 printType.addEventListener("change", calculatePrice);
 paperSize.addEventListener("change", calculatePrice);
 sides.addEventListener("change", calculatePrice);
 copies.addEventListener("input", calculatePrice);
 
 // PAYMENT METHOD INFORMATION
-
-const paymentMethod = document.getElementById("paymentMethod");
-const paymentInfo = document.getElementById("paymentInfo");
-
 paymentMethod.addEventListener("change", function () {
-
   if (this.value === "cash") {
     paymentInfo.textContent =
       "Please pay the order amount in cash at CLICK SOLUTIONS shop. Payment will be confirmed by Admin.";
-  } 
-  else if (this.value === "upi") {
+  } else if (this.value === "upi") {
     paymentInfo.textContent =
       "Please scan the UPI QR displayed at CLICK SOLUTIONS shop and pay the exact order amount. Admin will verify your payment.";
-  } 
-  else {
-    paymentInfo.textContent =
-      "Select your payment method.";
+  } else {
+    paymentInfo.textContent = "Select your payment method.";
+  }
+});
+
+// SUBMIT ORDER TO SUPABASE EDGE FUNCTION
+submitOrderBtn.addEventListener("click", async function () {
+  if (orderSubmitted) {
+    alert("This order has already been submitted.");
+    return;
   }
 
+  if (!fileReady || !uploadedFile) {
+    alert("Please upload a valid document first.");
+    return;
+  }
+
+  if (!paperSize.value) {
+    alert("Please select paper size.");
+    return;
+  }
+
+  if (!paymentMethod.value) {
+    alert("Please select Cash or UPI.");
+    return;
+  }
+
+  const quantity = Number(copies.value);
+
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+    alert("Please enter copies between 1 and 100.");
+    return;
+  }
+
+  if (
+    !prices[printType.value] ||
+    !prices[printType.value][sides.value]
+  ) {
+    alert("Please select valid print options.");
+    return;
+  }
+
+  const formData = new FormData();
+
+  formData.append("qrCode", qrCode);
+  formData.append("printType", printType.value);
+  formData.append("paperSize", paperSize.value);
+  formData.append("sides", sides.value);
+  formData.append("copies", String(quantity));
+  formData.append("paymentMethod", paymentMethod.value);
+  formData.append("file", uploadedFile, uploadedFile.name);
+
+  submitOrderBtn.disabled = true;
+  submitOrderBtn.textContent = "Submitting Order...";
+  paymentInfo.textContent =
+    "Please wait. Your document and order are being submitted.";
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke(
+      "create-print-order",
+      {
+        body: formData
+      }
+    );
+
+    if (error) {
+      let details = error.message || "Function request failed.";
+
+      if (error.context && typeof error.context.json === "function") {
+        try {
+          const errorData = await error.context.json();
+          details = errorData.error || errorData.message || details;
+        } catch (_) {
+          // Keep the original error message.
+        }
+      }
+
+      throw new Error(details);
+    }
+
+    if (!data || !data.success) {
+      throw new Error(
+        data?.error || "Order could not be submitted."
+      );
+    }
+
+    orderSubmitted = true;
+
+    submitOrderBtn.textContent = "Order Submitted";
+    submitOrderBtn.disabled = true;
+
+    paymentInfo.textContent =
+      "Order #" + data.orderNumber +
+      " submitted successfully. Total: ₹" +
+      Number(data.totalAmount).toFixed(2) +
+      ". Payment Status: Pending Admin Verification.";
+
+    alert(
+      "Order submitted successfully!\n\n" +
+      "Order Number: " + data.orderNumber + "\n" +
+      "Total Amount: ₹" + Number(data.totalAmount).toFixed(2) +
+      "\nPayment Status: Pending"
+    );
+
+  } catch (error) {
+    console.error("Order submission error:", error);
+
+    paymentInfo.textContent =
+      "Order submission failed. Please try again.";
+
+    alert(
+      "Unable to submit order:\n" +
+      error.message
+    );
+
+    submitOrderBtn.disabled = false;
+    submitOrderBtn.textContent = "Submit Order";
+  }
 });
