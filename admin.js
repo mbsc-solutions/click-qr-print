@@ -3,7 +3,7 @@ const SUPABASE_URL =
   "https://bvgixceoyngymosmksvq.supabase.co";
 
 const SUPABASE_PUBLISHABLE_KEY =
-  "sb_publishable_blPv8p62ktaiW0XERVWQRg_dPLXJ3XE";
+  "sb_publishable_blPv8p62ktaiW0XERVWQRg_dPLJ3XE";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -17,11 +17,10 @@ const loginMessage = document.getElementById("loginMessage");
 const ordersList = document.getElementById("ordersList");
 const stats = document.getElementById("stats");
 
-// FORGOT PASSWORD
+// FORGOT PASSWORD BUTTON
 const forgotButton = document.createElement("button");
 forgotButton.type = "button";
 forgotButton.textContent = "Forgot Password?";
-forgotButton.style.background = "#34445c";
 forgotButton.style.width = "100%";
 forgotButton.style.marginTop = "12px";
 loginForm.after(forgotButton);
@@ -37,12 +36,26 @@ function escapeHTML(value) {
   })[char]);
 }
 
+// DATE FORMAT
+function formatDate(value) {
+  if (!value) return "Not available";
+
+  return new Date(value).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
 // FORGOT PASSWORD
 forgotButton.addEventListener("click", async () => {
   const email = document.getElementById("email").value.trim();
 
   if (!email) {
-    loginMessage.textContent = "Please enter your Admin Email first.";
+    loginMessage.textContent =
+      "Please enter your Admin Email first.";
     return;
   }
 
@@ -58,6 +71,7 @@ forgotButton.addEventListener("click", async () => {
     loginMessage.textContent = error
       ? error.message
       : "Reset email sent. Check your inbox.";
+
   } catch (error) {
     loginMessage.textContent = error.message;
   }
@@ -66,11 +80,10 @@ forgotButton.addEventListener("click", async () => {
 });
 
 // ADMIN LOGIN
-loginForm.addEventListener("submit", async (event) => {
+loginForm.addEventListener("submit", async event => {
   event.preventDefault();
 
   loginMessage.textContent = "Checking login...";
-
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
 
@@ -124,8 +137,10 @@ async function showDashboard() {
   if (!isAdmin) {
     loginSection.hidden = false;
     dashboardSection.hidden = true;
+
     loginMessage.textContent =
       "Access denied. This account is not an Admin.";
+
     return;
   }
 
@@ -135,9 +150,21 @@ async function showDashboard() {
   await loadOrders();
 }
 
+// STATISTICS CARD
+function statCard(title, value, description) {
+  return `
+    <div class="stat-card">
+      <h3>${escapeHTML(title)}</h3>
+      <p>${escapeHTML(value)}</p>
+      <small>${escapeHTML(description)}</small>
+    </div>
+  `;
+}
+
 // LOAD ORDERS
 async function loadOrders() {
   ordersList.textContent = "Loading orders...";
+  stats.innerHTML = "";
 
   const { data: orders, error } = await db
     .from("print_orders")
@@ -150,6 +177,20 @@ async function loadOrders() {
     return;
   }
 
+  // LOAD PRINTER DETAILS
+  const { data: printers, error: printerError } = await db
+    .from("printers")
+    .select("id, printer_name, qr_code");
+
+  const printerMap = new Map();
+
+  if (!printerError) {
+    (printers || []).forEach(printer => {
+      printerMap.set(printer.id, printer);
+    });
+  }
+
+  // ORDER STATISTICS
   const pendingPayments = orders.filter(
     order => order.payment_status === "pending"
   ).length;
@@ -162,56 +203,91 @@ async function loadOrders() {
     order => order.order_status === "completed"
   ).length;
 
+  // QR-WISE COMPLETED PRINTED PAGES
+  let qr1Pages = 0;
+  let qr2Pages = 0;
+
+  orders.forEach(order => {
+    if (order.order_status !== "completed") return;
+
+    const printer = printerMap.get(order.printer_id);
+    const pages = Number(order.total_pages) || 0;
+
+    if (printer?.qr_code === "QR1") {
+      qr1Pages += pages;
+    }
+
+    if (printer?.qr_code === "QR2") {
+      qr2Pages += pages;
+    }
+  });
+
   stats.innerHTML = `
-    <div class="stat-card">
-      <h3>Total Orders</h3>
-      <p>${orders.length}</p>
-    </div>
-
-    <div class="stat-card">
-      <h3>Pending Payments</h3>
-      <p>${pendingPayments}</p>
-    </div>
-
-    <div class="stat-card">
-      <h3>Approved Orders</h3>
-      <p>${approvedOrders}</p>
-    </div>
-
-    <div class="stat-card">
-      <h3>Completed Orders</h3>
-      <p>${completedOrders}</p>
-    </div>
+    ${statCard("Total Orders", orders.length, "All customer orders")}
+    ${statCard("Pending Payments", pendingPayments, "Awaiting verification")}
+    ${statCard("Approved Orders", approvedOrders, "Ready for printing")}
+    ${statCard("Completed Orders", completedOrders, "Printing completed")}
+    ${statCard("QR1 Printed Pages", qr1Pages, "Completed pages - QR1")}
+    ${statCard("QR2 Printed Pages", qr2Pages, "Completed pages - QR2")}
   `;
 
   if (!orders.length) {
-    ordersList.textContent = "No orders found.";
+    ordersList.textContent = "No customer orders found.";
     return;
   }
 
+  // CREATE ORDER CARDS
   const orderCards = await Promise.all(
     orders.map(async order => {
-      let fileLink = "File not available";
 
-      if (order.file_path) {
+      const printer = printerMap.get(order.printer_id);
+
+      const printerName =
+        printer?.printer_name || "Printer unavailable";
+
+      const qrCode =
+        printer?.qr_code || "Unknown QR";
+
+      // FILE STATUS
+      let fileSection = "";
+
+      if (order.file_deleted) {
+        fileSection = `
+          <div class="file-status file-deleted">
+            File Deleted
+          </div>
+        `;
+      } else if (!order.file_path) {
+        fileSection = `
+          <div class="file-status">
+            No file attached
+          </div>
+        `;
+      } else {
         const { data: fileData, error: fileError } =
           await db.storage
             .from("print-files")
             .createSignedUrl(order.file_path, 600);
 
         if (!fileError && fileData?.signedUrl) {
-          fileLink = `
-            <a href="${escapeHTML(fileData.signedUrl)}"
+          fileSection = `
+            <a class="file-link"
+               href="${escapeHTML(fileData.signedUrl)}"
                target="_blank"
                rel="noopener noreferrer">
-               View / Download File
+              View / Download File
             </a>
           `;
         } else {
-          fileLink = "File access unavailable";
+          fileSection = `
+            <div class="file-status">
+              File access unavailable
+            </div>
+          `;
         }
       }
 
+      // ACTION BUTTONS
       let actionButtons = "";
 
       if (order.payment_status === "pending") {
@@ -219,7 +295,7 @@ async function loadOrders() {
           <button class="approve-btn"
                   data-action="approve"
                   data-id="${escapeHTML(order.id)}">
-            Verify Payment & Approve
+            Verify Payment
           </button>
         `;
       }
@@ -237,29 +313,109 @@ async function loadOrders() {
         `;
       }
 
+      const paymentClass =
+        order.payment_status === "paid"
+          ? "status-paid"
+          : "status-pending";
+
+      const orderClass =
+        order.order_status === "completed"
+          ? "status-completed"
+          : order.order_status === "approved"
+            ? "status-approved"
+            : "status-pending";
+
       return `
-        <div class="stat-card" style="margin-bottom:15px">
-          <h3>Order #${escapeHTML(order.order_number)}</h3>
+        <article class="stat-card order-card">
 
-          <p>Print Type: ${escapeHTML(order.print_type)}</p>
-          <p>Paper Size: ${escapeHTML(order.paper_size)}</p>
-          <p>Sides: ${escapeHTML(order.sides)}</p>
-          <p>Copies: ${escapeHTML(order.copies)}</p>
-          <p>Total Pages: ${escapeHTML(order.total_pages)}</p>
-          <p>Amount: ₹${escapeHTML(order.total_amount)}</p>
-          <p>Payment Method: ${escapeHTML(order.payment_method)}</p>
-          <p>Payment Status: ${escapeHTML(order.payment_status)}</p>
-          <p>Order Status: ${escapeHTML(order.order_status)}</p>
-          <p>Date: ${escapeHTML(
-            new Date(order.created_at).toLocaleString("en-IN")
-          )}</p>
+          <div class="order-card-header">
+            <div>
+              <span class="order-number">
+                ORDER #${escapeHTML(order.order_number)}
+              </span>
+              <div class="order-date">
+                ${escapeHTML(formatDate(order.created_at))}
+              </div>
+            </div>
 
-          <p>${fileLink}</p>
-
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px">
-            ${actionButtons}
+            <span class="qr-badge">
+              ${escapeHTML(qrCode)}
+            </span>
           </div>
-        </div>
+
+          <div class="order-info-grid">
+
+            <div class="info-item">
+              <span>Printer</span>
+              <strong>${escapeHTML(printerName)}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Print Type</span>
+              <strong>${escapeHTML(order.print_type)}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Paper Size</span>
+              <strong>${escapeHTML(order.paper_size)}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Sides</span>
+              <strong>${escapeHTML(order.sides)}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Copies</span>
+              <strong>${escapeHTML(order.copies)}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Total Pages</span>
+              <strong>${escapeHTML(order.total_pages)}</strong>
+            </div>
+
+            <div class="info-item">
+              <span>Payment Method</span>
+              <strong>${escapeHTML(order.payment_method || "Not specified")}</strong>
+            </div>
+
+            <div class="info-item amount-item">
+              <span>Total Amount</span>
+              <strong>₹${escapeHTML(order.total_amount)}</strong>
+            </div>
+
+          </div>
+
+          <div class="order-status-row">
+            <div>
+              <span class="status-label">Payment</span>
+              <span class="status-badge ${paymentClass}">
+                ${escapeHTML(order.payment_status)}
+              </span>
+            </div>
+
+            <div>
+              <span class="status-label">Order</span>
+              <span class="status-badge ${orderClass}">
+                ${escapeHTML(order.order_status)}
+              </span>
+            </div>
+          </div>
+
+          <div class="order-file">
+            ${fileSection}
+          </div>
+
+          <div class="order-actions">
+            ${actionButtons || `
+              <span class="no-action">
+                No pending action
+              </span>
+            `}
+          </div>
+
+        </article>
       `;
     })
   );
@@ -268,7 +424,7 @@ async function loadOrders() {
 }
 
 // ORDER ACTIONS
-ordersList.addEventListener("click", async (event) => {
+ordersList.addEventListener("click", async event => {
   const button = event.target.closest("button[data-action]");
 
   if (!button) return;
@@ -276,6 +432,7 @@ ordersList.addEventListener("click", async (event) => {
   const orderId = button.dataset.id;
   const action = button.dataset.action;
 
+  // APPROVE PAYMENT
   if (action === "approve") {
     const confirmed = confirm(
       "Have you received and verified this payment?"
@@ -304,9 +461,10 @@ ordersList.addEventListener("click", async (event) => {
     await loadOrders();
   }
 
+  // COMPLETE ORDER
   if (action === "complete") {
     const confirmed = confirm(
-      "Confirm that printing is completed? The uploaded file will be deleted."
+      "Confirm printing is completed? The uploaded file will be deleted."
     );
 
     if (!confirmed) return;
@@ -314,7 +472,6 @@ ordersList.addEventListener("click", async (event) => {
     button.disabled = true;
     button.textContent = "Completing...";
 
-    // Get file path before updating the order
     const { data: order, error: fetchError } = await db
       .from("print_orders")
       .select("file_path")
@@ -327,7 +484,7 @@ ordersList.addEventListener("click", async (event) => {
       return;
     }
 
-    // Mark order completed
+    // MARK ORDER COMPLETED
     const { error: updateError } = await db
       .from("print_orders")
       .update({ order_status: "completed" })
@@ -339,7 +496,7 @@ ordersList.addEventListener("click", async (event) => {
       return;
     }
 
-    // Delete uploaded file from private Storage
+    // DELETE FILE AND UPDATE FILE STATUS
     if (order.file_path) {
       const { error: deleteError } = await db.storage
         .from("print-files")
@@ -347,28 +504,45 @@ ordersList.addEventListener("click", async (event) => {
 
       if (deleteError) {
         alert(
-          "Order marked completed, but file deletion failed: " +
+          "Order completed, but file deletion failed. Automatic cleanup will retry: " +
           deleteError.message
         );
+
         await loadOrders();
         return;
       }
     }
 
-    alert("Order completed. Uploaded file deleted successfully!");
+    const { error: fileStatusError } = await db
+      .from("print_orders")
+      .update({ file_deleted: true })
+      .eq("id", orderId);
+
+    if (fileStatusError) {
+      alert(
+        "Order completed and file deleted. File status update will be retried by automatic cleanup."
+      );
+    } else {
+      alert("Order completed successfully!");
+    }
+
     await loadOrders();
   }
 });
 
 // LOGOUT
-document.getElementById("logoutBtn").addEventListener("click", async () => {
-  await db.auth.signOut();
+document.getElementById("logoutBtn").addEventListener(
+  "click",
+  async () => {
+    await db.auth.signOut();
 
-  dashboardSection.hidden = true;
-  loginSection.hidden = false;
-  loginForm.reset();
-  loginMessage.textContent = "Logged out successfully.";
-});
+    dashboardSection.hidden = true;
+    loginSection.hidden = false;
+    loginForm.reset();
+
+    loginMessage.textContent = "Logged out successfully.";
+  }
+);
 
 // START
 checkLogin();
