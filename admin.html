@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CLICK SOLUTIONS | Admin Dashboard</title>
+  <link rel="stylesheet" href="admin.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <div class="admin-container">
+
+    <header>
+      <h1>CLICK SOLUTIONS</h1>
+      <p>QR PRINT PORTAL – ADMIN</p>
+    </header>
+
+    <section id="loginSection">
+      <h2>Admin Login</h2>
+
+      <form id="loginForm">
+        <input type="email" id="email"
+          placeholder="Admin Email" required>
+
+        <input type="password" id="password"
+          placeholder="Password" required>
+
+        <button type="submit">LOGIN</button>
+      </form>
+
+      <p id="loginMessage"></p>
+    </section>
+
+    <section id="dashboardSection" hidden>
+      <h2>Admin Dashboard</h2>
+
+      <button id="logoutBtn">Logout</button>
+
+      <div id="stats"></div>
+
+      <h3>Customer Orders</h3>
+
+      <div id="ordersList">
+        Loading Orders...
+      </div>
+    </section>
+
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
