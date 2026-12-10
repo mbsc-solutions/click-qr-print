@@ -197,22 +197,7 @@ documentInput.addEventListener("change", async function () {
         throw new Error("Please enter a valid page count (1–500).");
       }
     }
-
-      if (enteredPages === null) {
-        throw new Error("Page count entry cancelled.");
-      }
-
-      pages = Number(enteredPages);
-
-      if (
-        !Number.isInteger(pages) ||
-        pages < 1 ||
-        pages > 500
-      ) {
-        throw new Error("Please enter a valid page count (1–500).");
-      }
-    }
-
+      
     uploadedFile = file;
     pageCount = pages;
     fileReady = true;
