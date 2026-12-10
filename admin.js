@@ -298,7 +298,7 @@ if (needsPageVerification) {
         Page count and final price require Admin verification.
       </p>
 
-      <label>Verified Total Pages</label>
+      <label>Verified Pages Per Copy</label>
 
       <input
         type="number"
@@ -478,7 +478,89 @@ ordersList.addEventListener("click", async event => {
 
   const orderId = button.dataset.id;
   const action = button.dataset.action;
+  // VERIFY DOCUMENT PAGES AND CALCULATE FINAL PRICE
+  if (action === "verify-pages") {
+    const card = button.closest(".order-card");
+    const pageInput = card?.querySelector("[data-page-count]");
+    const pagesPerCopy = Number(pageInput?.value);
 
+    if (
+      !Number.isInteger(pagesPerCopy) ||
+      pagesPerCopy < 1 ||
+      pagesPerCopy > 500
+    ) {
+      alert("Please enter valid pages per copy (1–500).");
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Calculating Price...";
+
+    try {
+      // Get order details
+      const { data: order, error: orderError } = await db
+        .from("print_orders")
+        .select("print_type, sides, copies")
+        .eq("id", orderId)
+        .single();
+
+      if (orderError || !order) {
+        throw new Error(orderError?.message || "Order not found.");
+      }
+
+      // Get active price
+      const { data: priceRow, error: priceError } = await db
+        .from("print_prices")
+        .select("price")
+        .eq("print_type", order.print_type)
+        .eq("sides", order.sides)
+        .eq("is_active", true)
+        .single();
+
+      if (priceError || !priceRow) {
+        throw new Error("Active printing price not found.");
+      }
+
+      const quantity = Number(order.copies);
+
+      const sheetsPerCopy = order.sides === "both"
+        ? Math.ceil(pagesPerCopy / 2)
+        : pagesPerCopy;
+
+      const totalPages = pagesPerCopy * quantity;
+
+      const finalAmount =
+        Number(priceRow.price) * sheetsPerCopy * quantity;
+
+      // Save verified pages and final price
+      const { error: updateError } = await db
+        .from("print_orders")
+        .update({
+          total_pages: totalPages,
+          total_amount: finalAmount
+        })
+        .eq("id", orderId);
+
+      if (updateError) {
+        throw new Error(updateError.message);
+      }
+
+      alert(
+        "Document verified successfully!\n\n" +
+        "Total Pages: " + totalPages +
+        "\nFinal Amount: ₹" + finalAmount.toFixed(2)
+      );
+
+      await loadOrders();
+
+    } catch (error) {
+      alert("Verification failed: " + error.message);
+      button.disabled = false;
+      button.textContent = "Save Pages & Calculate Price";
+    }
+
+    return;
+  }
   // APPROVE PAYMENT
   if (action === "approve") {
     const confirmed = confirm(
