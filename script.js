@@ -169,10 +169,30 @@ documentInput.addEventListener("change", async function () {
       if (pages < 1 || pages > 500) {
         throw new Error("PDF must contain 1 to 500 pages.");
       }
+        } else if (
+      ["jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff"].includes(fileExt)
+    ) {
+      pages = 1;
+
     } else {
       const enteredPages = prompt(
         "Please enter the total number of pages in your document:"
       );
+
+      if (enteredPages === null) {
+        throw new Error("Page count entry cancelled.");
+      }
+
+      pages = Number(enteredPages);
+
+      if (
+        !Number.isInteger(pages) ||
+        pages < 1 ||
+        pages > 500
+      ) {
+        throw new Error("Please enter a valid page count (1–500).");
+      }
+    }
 
       if (enteredPages === null) {
         throw new Error("Page count entry cancelled.");
