@@ -42,7 +42,7 @@ const paymentInfo = document.getElementById("paymentInfo");
 const submitOrderBtn = document.getElementById("submitOrderBtn");
 
 let uploadedFile = null;
-let pageCount = 0;
+let pageCount = null;
 let fileReady = false;
 let orderSubmitted = false;
 
@@ -95,6 +95,13 @@ function calculatePrice() {
     return;
   }
 
+  if (pageCount === null) {
+    totalPrice.textContent = "Price After Verification";
+    priceDetails.textContent =
+      "Admin will verify your document and confirm the page count and final price.";
+    return;
+  }
+
   const rate = prices[type][side];
 
   const sheets = side === "both"
@@ -111,7 +118,6 @@ function calculatePrice() {
     sheets + " sheets per copy | " +
     "₹" + rate + " per sheet";
 }
-
 // FILE SELECTION AND PAGE COUNT
 documentInput.addEventListener("change", async function () {
   const file = this.files[0];
