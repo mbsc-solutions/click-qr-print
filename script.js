@@ -329,19 +329,35 @@ submitOrderBtn.addEventListener("click", async function () {
     submitOrderBtn.textContent = "Order Submitted";
     submitOrderBtn.disabled = true;
 
-    paymentInfo.textContent =
-      "Order #" + data.orderNumber +
-      " submitted successfully. Total: ₹" +
-      Number(data.totalAmount).toFixed(2) +
-      ". Payment Status: Pending Admin Verification.";
+   const hasFinalAmount =
+  data.totalAmount !== null &&
+  data.totalAmount !== undefined;
 
-    alert(
-      "Order submitted successfully!\n\n" +
-      "Order Number: " + data.orderNumber + "\n" +
-      "Total Amount: ₹" + Number(data.totalAmount).toFixed(2) +
-      "\nPayment Status: Pending"
-    );
+if (hasFinalAmount) {
+  paymentInfo.textContent =
+    "Order #" + data.orderNumber +
+    " submitted successfully. Total: ₹" +
+    Number(data.totalAmount).toFixed(2) +
+    ". Payment Status: Pending Admin Verification.";
 
+  alert(
+    "Order submitted successfully!\n\n" +
+    "Order Number: " + data.orderNumber + "\n" +
+    "Total Amount: ₹" + Number(data.totalAmount).toFixed(2) +
+    "\nPayment Status: Pending"
+  );
+
+} else {
+  paymentInfo.textContent =
+    "Order #" + data.orderNumber +
+    " submitted successfully. Final page count and price will be confirmed by Admin.";
+
+  alert(
+    "Order submitted successfully!\n\n" +
+    "Order Number: " + data.orderNumber +
+    "\nFinal price will be confirmed after Admin verification."
+  );
+}
   } catch (error) {
     console.error("Order submission error:", error);
 
