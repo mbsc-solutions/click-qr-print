@@ -2,8 +2,12 @@
 // CLICK SOLUTIONS QR PRINT PORTAL
 // PRICE CALCULATION + PDF PAGE COUNT + QR + SUPABASE ORDER SUBMISSION
 
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+if (window.pdfjsLib) {
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+} else {
+  console.error("PDF.js library failed to load.");
+}
 
 // SUPABASE CONNECTION
 const SUPABASE_URL = "https://bvgixceoyngymosmksvq.supabase.co";
