@@ -124,19 +124,24 @@ documentInput.addEventListener("change", async function () {
     return;
   }
 
-  const allowedTypes = [
-    "application/pdf",
-    "image/jpeg",
-    "image/png"
+  
+  const allowedExtensions = [
+    "pdf", "doc", "docx",
+    "xls", "xlsx", "ppt", "pptx",
+    "txt", "rtf", "odt", "ods", "odp", "csv",
+    "jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff"
   ];
 
-  if (!allowedTypes.includes(file.type)) {
-    alert("Please upload PDF, JPG or PNG only.");
+  const fileExt = file.name.split(".").pop().toLowerCase();
+
+  if (!allowedExtensions.includes(fileExt)) {
+    alert("This file format is not supported. Please select a supported document or image.");
     this.value = "";
     fileInfo.textContent = "No file selected";
     calculatePrice();
     return;
   }
+
 
   if (file.size > 20 * 1024 * 1024) {
     alert("Maximum file size is 20 MB.");
@@ -148,10 +153,11 @@ documentInput.addEventListener("change", async function () {
 
   fileInfo.textContent = "Checking document...";
 
+  
   try {
     let pages = 1;
 
-    if (file.type === "application/pdf") {
+    if (fileExt === "pdf") {
       const buffer = await file.arrayBuffer();
 
       const pdf = await pdfjsLib.getDocument({
@@ -162,6 +168,24 @@ documentInput.addEventListener("change", async function () {
 
       if (pages < 1 || pages > 500) {
         throw new Error("PDF must contain 1 to 500 pages.");
+      }
+    } else {
+      const enteredPages = prompt(
+        "Please enter the total number of pages in your document:"
+      );
+
+      if (enteredPages === null) {
+        throw new Error("Page count entry cancelled.");
+      }
+
+      pages = Number(enteredPages);
+
+      if (
+        !Number.isInteger(pages) ||
+        pages < 1 ||
+        pages > 500
+      ) {
+        throw new Error("Please enter a valid page count (1–500).");
       }
     }
 
@@ -174,6 +198,7 @@ documentInput.addEventListener("change", async function () {
       " | Total Pages: " + pageCount;
 
     calculatePrice();
+
 
   } catch (error) {
     console.error(error);
