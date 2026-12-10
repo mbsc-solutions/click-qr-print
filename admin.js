@@ -246,6 +246,9 @@ async function loadOrders() {
 
       const qrCode =
         printer?.qr_code || "Unknown QR";
+      const needsPageVerification =
+  order.total_pages === null ||
+  order.total_amount === null;
 
       // FILE STATUS
       let fileSection = "";
@@ -285,11 +288,45 @@ async function loadOrders() {
           `;
         }
       }
+// OFFICE DOCUMENT PAGE VERIFICATION
+let verificationSection = "";
 
+if (needsPageVerification) {
+  verificationSection = `
+    <div class="verification-box">
+      <p>
+        Page count and final price require Admin verification.
+      </p>
+
+      <label>Verified Total Pages</label>
+
+      <input
+        type="number"
+        min="1"
+        max="500"
+        step="1"
+        placeholder="Enter total pages"
+        data-page-count
+      >
+
+      <button
+        type="button"
+        class="approve-btn"
+        data-action="verify-pages"
+        data-id="${escapeHTML(order.id)}"
+      >
+        Save Pages & Calculate Price
+      </button>
+    </div>
+  `;
+}
       // ACTION BUTTONS
       let actionButtons = "";
 
-      if (order.payment_status === "pending") {
+      if (
+  order.payment_status === "pending" &&
+  !needsPageVerification
+) {
         actionButtons += `
           <button class="approve-btn"
                   data-action="approve"
@@ -371,7 +408,11 @@ async function loadOrders() {
 
             <div class="info-item">
               <span>Total Pages</span>
-              <strong>${escapeHTML(order.total_pages)}</strong>
+              <strong>${
+  needsPageVerification
+    ? "Awaiting verification"
+    : escapeHTML(order.total_pages)
+}</strong>
             </div>
 
             <div class="info-item">
@@ -381,7 +422,11 @@ async function loadOrders() {
 
             <div class="info-item amount-item">
               <span>Total Amount</span>
-              <strong>₹${escapeHTML(order.total_amount)}</strong>
+              <strong>${
+  needsPageVerification
+    ? "Awaiting verification"
+    : "₹" + Number(order.total_amount).toFixed(2)
+}</strong>  
             </div>
 
           </div>
@@ -405,6 +450,9 @@ async function loadOrders() {
           <div class="order-file">
             ${fileSection}
           </div>
+          <div class="order-verification">
+  ${verificationSection}
+</div>
 
           <div class="order-actions">
             ${actionButtons || `
