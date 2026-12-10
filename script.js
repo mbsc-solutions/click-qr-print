@@ -119,11 +119,12 @@ function calculatePrice() {
     "₹" + rate + " per sheet";
 }
 // FILE SELECTION AND PAGE COUNT
+// FILE SELECTION AND PAGE COUNT
 documentInput.addEventListener("change", async function () {
   const file = this.files[0];
 
   uploadedFile = null;
-  pageCount = 0;
+  pageCount = null;
   fileReady = false;
 
   totalPrice.textContent = "₹0.00";
@@ -134,7 +135,6 @@ documentInput.addEventListener("change", async function () {
     return;
   }
 
-  
   const allowedExtensions = [
     "pdf", "doc", "docx",
     "xls", "xlsx", "ppt", "pptx",
@@ -145,13 +145,12 @@ documentInput.addEventListener("change", async function () {
   const fileExt = file.name.split(".").pop().toLowerCase();
 
   if (!allowedExtensions.includes(fileExt)) {
-    alert("This file format is not supported. Please select a supported document or image.");
+    alert("This file format is not supported.");
     this.value = "";
     fileInfo.textContent = "No file selected";
     calculatePrice();
     return;
   }
-
 
   if (file.size > 20 * 1024 * 1024) {
     alert("Maximum file size is 20 MB.");
@@ -163,73 +162,68 @@ documentInput.addEventListener("change", async function () {
 
   fileInfo.textContent = "Checking document...";
 
-  
   try {
-    let pages = 1;
+    let pages = null;
 
+    // PDF: Automatic page count
     if (fileExt === "pdf") {
+      if (!window.pdfjsLib) {
+        throw new Error("PDF.js library failed to load.");
+      }
+
       const buffer = await file.arrayBuffer();
 
-      const pdf = await pdfjsLib.getDocument({
+      const pdf = await window.pdfjsLib.getDocument({
         data: new Uint8Array(buffer)
       }).promise;
 
       pages = pdf.numPages;
+    }
 
-      if (pages < 1 || pages > 500) {
-        throw new Error("PDF must contain 1 to 500 pages.");
-      }
-        } else if (
+    // Images: One page
+    else if (
       ["jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff"].includes(fileExt)
     ) {
       pages = 1;
-
-    } else {
-      const enteredPages = prompt(
-        "Please enter the total number of pages in your document:"
-      );
-
-      if (enteredPages === null) {
-        throw new Error("Page count entry cancelled.");
-      }
-
-      pages = Number(enteredPages);
-
-      if (
-        !Number.isInteger(pages) ||
-        pages < 1 ||
-        pages > 500
-      ) {
-        throw new Error("Please enter a valid page count (1–500).");
-      }
     }
-      
+
+    // Office and other documents: Admin verification
+    if (
+      pages !== null &&
+      (!Number.isInteger(pages) || pages < 1 || pages > 500)
+    ) {
+      throw new Error("Document must contain 1 to 500 pages.");
+    }
+
     uploadedFile = file;
     pageCount = pages;
     fileReady = true;
 
-    fileInfo.textContent =
-      "File: " + file.name +
-      " | Total Pages: " + pageCount;
+    if (pageCount === null) {
+      fileInfo.textContent =
+        "File: " + file.name +
+        " | Page Count: Admin Verification Required";
+    } else {
+      fileInfo.textContent =
+        "File: " + file.name +
+        " | Total Pages: " + pageCount;
+    }
 
     calculatePrice();
 
-
   } catch (error) {
-    console.error(error);
-
-    alert("Unable to read this document. Please check the file.");
+    console.error("File selection error:", error);
+    alert(error.message || "Unable to read this document.");
 
     this.value = "";
     uploadedFile = null;
-    pageCount = 0;
+    pageCount = null;
     fileReady = false;
 
     fileInfo.textContent = "Document could not be read.";
     calculatePrice();
   }
 });
-
 // UPDATE PRICE WHEN OPTIONS CHANGE
 printType.addEventListener("change", calculatePrice);
 paperSize.addEventListener("change", calculatePrice);
